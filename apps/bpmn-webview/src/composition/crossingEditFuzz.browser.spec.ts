@@ -509,6 +509,20 @@ describe.skipIf(!FUZZ_ENABLED)(
             fuzz.WebviewUnderTest.disposeLive();
         });
 
+        it("refuses crossing script lines without a change to the start tag", () => {
+            const script =
+                '<bpmn:scriptTask id="Script_1" scriptFormat="groovy"><bpmn:script>def a = 1\ndef b = 2\ndef c = 3\nreturn a + b + c</bpmn:script></bpmn:scriptTask>';
+            const base = FUZZ_MODEL.replace("</bpmn:process>", script + "\n</bpmn:process>");
+            const ours = base.replace("def b = 2", "def b = 20");
+            const theirs = base.replace("def c = 3", "def c = 30");
+            for (const sides of [
+                { base, ours, theirs },
+                { base, ours: theirs, theirs: ours },
+            ]) {
+                expect(fuzz.mergeCrossingEdit(sides).kind).toBe("sameLines");
+            }
+        });
+
         it.for(SEEDS)(
             "merges or refuses each case of seed %i",
             { timeout: 3_600_000 },

@@ -17,6 +17,36 @@
     ],
     "cases": [
         {
+            "name": "refuses edits of different lines of the same script",
+            "base": [
+                "<bpmn:scriptTask id=\"A\" scriptFormat=\"groovy\">",
+                "  <bpmn:script>def a = 1",
+                "def b = 2",
+                "def c = 3",
+                "return a + b + c</bpmn:script>",
+                "</bpmn:scriptTask>"
+            ],
+            "theirs": [
+                "<bpmn:scriptTask id=\"A\" scriptFormat=\"groovy\">",
+                "  <bpmn:script>def a = 1",
+                "def b = 2",
+                "def c = 30",
+                "return a + b + c</bpmn:script>",
+                "</bpmn:scriptTask>"
+            ],
+            "ours": [
+                "<bpmn:scriptTask id=\"A\" scriptFormat=\"groovy\">",
+                "  <bpmn:script>def a = 1",
+                "def b = 20",
+                "def c = 3",
+                "return a + b + c</bpmn:script>",
+                "</bpmn:scriptTask>"
+            ],
+            "expected": {
+                "refused": "sameLines"
+            }
+        },
+        {
             "name": "merges renames of two elements",
             "base": [
                 "<bpmn:task id=\"A\" name=\"Check\" />",

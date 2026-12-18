@@ -1,6 +1,19 @@
 import { normalizeLineEndings } from "@miragon/bpmn-modeler-types/domain";
 
 import { lineMergeOf, patchText } from "./lineMerge";
+import { xmlTags } from "./xmlTags";
+
+/** A multiline leaf holds one value, even when its lines can be merged separately. */
+function* textRanges(base: string) {
+    let start: number | undefined;
+    for (const tag of xmlTags(base)) {
+        if (tag.closing && start !== undefined) {
+            const body = base.slice(start, tag.start);
+            if (body.includes("\n") && body.trim()) yield { start, end: tag.start };
+        }
+        start = tag.closing || tag.selfClosing ? undefined : tag.end;
+    }
+}
 
 /** The three texts of a page edit that crossed a change of the document on its way. */
 export interface CrossingEditSides {
@@ -73,6 +86,7 @@ export function mergeCrossingEdit(
     const routesNotDerived = routes?.routesNotDerived ?? [];
     const routesDerived = routes?.routesDerived ?? [];
     const outcome = lineMergeOf(base, theirs, ours, {
+        atomicText: textRanges(base),
         sameOnce: true,
         slideDown: true,
         sameStartClash: true,

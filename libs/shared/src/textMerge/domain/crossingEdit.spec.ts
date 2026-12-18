@@ -268,3 +268,41 @@ describe("mergeCrossingEdit with derived routes", () => {
         });
     });
 });
+
+describe("multiline XML values", () => {
+    const base = "<script>first\nsecond\nthird\nlast</script>";
+    const ours = base.replace("second", "local");
+    it("refuses different edits of a single script", () => {
+        const theirs = base.replace("third", "peer");
+        expect(mergeCrossingEdit({ base, ours, theirs })).toEqual({ kind: "sameLines" });
+    });
+    it("accepts the same script edit once", () => {
+        expect(mergeCrossingEdit({ base, ours, theirs: ours }).kind).toBe("alreadyMerged");
+    });
+    it("keeps an attribute edit separate from a script edit", () => {
+        const theirs = base.replace("<script>", '<script id="S">');
+        expect(mergeCrossingEdit({ base, ours, theirs })).toMatchObject({
+            kind: "merged",
+            text: theirs.replace("second", "local"),
+        });
+    });
+    it("merges edits of distinct scripts", () => {
+        const pair = base + "\n" + base;
+        expect(
+            mergeCrossingEdit({ base: pair, ours: ours + "\n" + base, theirs: base + "\n" + ours }),
+        ).toMatchObject({
+            kind: "merged",
+            text: ours + "\n" + ours,
+        });
+    });
+    it("refuses separate insertions into the same CDATA condition", () => {
+        const condition = "<conditionExpression><![CDATA[a\nb\nc]]></conditionExpression>";
+        expect(
+            mergeCrossingEdit({
+                base: condition,
+                ours: condition.replace("a\n", "a\nx\n"),
+                theirs: condition.replace("b\n", "b\ny\n"),
+            }),
+        ).toEqual({ kind: "sameLines" });
+    });
+});

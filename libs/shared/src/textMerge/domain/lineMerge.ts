@@ -28,6 +28,8 @@ interface LineHunk {
 }
 
 export interface MergeLinesOptions {
+    /** Ordered, disjoint character ranges whose lines form a single value. */
+    readonly atomicText?: Iterable<{ start: number; end: number }>;
     /** A change both made alike goes in once instead of conflicting. */
     readonly sameOnce?: boolean;
     /** An insertion at the edge of a change the other made conflicts, as in git. */
@@ -331,6 +333,35 @@ function mergeLines(
         hunk.end === other.end &&
         hunk.lines.length === other.lines.length &&
         hunk.lines.every((line, index) => line === other.lines[index]);
+    if (options.atomicText && arrived.length && local.length) {
+        // Trim unchanged edges so an attribute on the opening line is not a text edit.
+        const offsets = [0];
+        for (const line of baseLines) offsets.push(offsets[offsets.length - 1] + line.length);
+        const changedSpan = (h: LineHunk) => {
+            const from = offsets[h.start];
+            const before = base.slice(from, offsets[h.end]);
+            const after = h.lines.join("");
+            let left = 0;
+            let right = 0;
+            const limit = Math.min(before.length, after.length);
+            while (left < limit && before[left] === after[left]) left++;
+            while (left + right < limit && before.at(-1 - right) === after.at(-1 - right)) right++;
+            return { ...h, from: from + left, to: offsets[h.end] - right };
+        };
+        const peerChanges = arrived.map(changedSpan);
+        const localChanges = local.map(changedSpan);
+        for (const range of options.atomicText) {
+            const touches = ({ from, to }: { from: number; to: number }) =>
+                from === to
+                    ? from >= range.start && from <= range.end
+                    : from < range.end && to > range.start;
+            const a = peerChanges.filter(touches);
+            if (!a.length) continue;
+            const b = localChanges.filter(touches);
+            if (b.length && (a.length !== b.length || a.some((h, i) => !same(h, b[i]))))
+                return SAME_LINES;
+        }
+    }
     const insertionsAtOnePoint = (hunk: LineHunk, other: LineHunk): boolean =>
         hunk.start === hunk.end && other.start === other.end && hunk.start === other.start;
     const startOf = (hunk: LineHunk, other: LineHunk): boolean =>
